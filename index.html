@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Candle Narrative Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --surface2: #1a2236;
+    --border: #1e2d4a;
+    --text: #e2e8f0;
+    --text-dim: #8492a6;
+    --accent: #3b82f6;
+    --bull: #10b981;
+    --bull-bg: rgba(16, 185, 129, 0.08);
+    --bull-border: rgba(16, 185, 129, 0.25);
+    --bear: #ef4444;
+    --bear-bg: rgba(239, 68, 68, 0.08);
+    --bear-border: rgba(239, 68, 68, 0.25);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.08);
+    --radius: 10px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  header {
+    text-align: center;
+    padding: 24px 0 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  header h1 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+  }
+  header p { color: var(--text-dim); font-size: 0.82rem; }
+  .candle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 640px) { .candle-grid { grid-template-columns: 1fr; } }
+  .candle-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+  }
+  .candle-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    margin-bottom: 3px;
+  }
+  .candle-role {
+    font-size: 0.76rem;
+    color: var(--accent);
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+  select {
+    width: 100%;
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 30px 10px 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238492a6'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    transition: border-color 0.2s;
+  }
+  select:focus { outline: none; border-color: var(--accent); }
+  select option { background: var(--surface2); }
+  optgroup { font-weight: 600; color: var(--text-dim); font-style: normal; }
+  .analyze-btn {
+    width: 100%;
+    padding: 13px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: all 0.2s;
+    margin-bottom: 20px;
+  }
+  .analyze-btn:hover { background: #2563eb; transform: translateY(-1px); }
+  .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .result-panel {
+    background: var(--surface);
+    border-radius: var(--radius);
+    overflow: hidden;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  .result-header {
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .result-header.bullish { background: var(--bull-bg); border-bottom: 2px solid var(--bull-border); }
+  .result-header.bearish { background: var(--bear-bg); border-bottom: 2px solid var(--bear-border); }
+  .result-header.neutral { background: var(--warn-bg); border-bottom: 2px solid rgba(245,158,11,0.25); }
+  .bias-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .bias-label.bullish { color: var(--bull); }
+  .bias-label.bearish { color: var(--bear); }
+  .bias-label.neutral { color: var(--warn); }
+  .confidence-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+  .confidence-badge.high { background: rgba(16,185,129,0.15); color: var(--bull); }
+  .confidence-badge.medium { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .confidence-badge.low { background: rgba(239,68,68,0.15); color: var(--bear); }
+  .result-body { padding: 20px; }
+  .narrative-section { margin-bottom: 16px; }
+  .narrative-section:last-child { margin-bottom: 0; }
+  .narrative-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .narrative-text { font-size: 0.88rem; line-height: 1.6; color: var(--text); }
+  .narrative-text .bull { color: var(--bull); font-weight: 600; }
+  .narrative-text .bear { color: var(--bear); font-weight: 600; }
+  .narrative-text .key { color: var(--accent); font-weight: 500; }
+  .scenario-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+  }
+  .reset-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    margin-top: 14px;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .reset-btn:hover { border-color: var(--text-dim); color: var(--text); }
+  .error-msg {
+    background: var(--bear-bg);
+    border: 1px solid var(--bear-border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    color: var(--bear);
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>CANDLE NARRATIVE ENGINE</h1>
+    <p>4-Hour Candle Analysis &mdash; 5PM&ndash;9AM EST &mdash; Context-Aware Bias Detection</p>
+  </header>
+
+  <div class="candle-grid">
+    <!-- C1 -->
+    <div class="candle-card">
+      <div class="candle-label">C1 &bull; 5PM&ndash;9PM</div>
+      <div class="candle-role">The Context</div>
+      <select id="c1" onchange="checkReady()">
+        <option value="">Select C1 behavior...</option>
+        <optgroup label="Compression / Inside PDR">
+          <option value="inside_ranges">Inside PDR, Ranges</option>
+          <option value="inside_up">Inside PDR, Trends Up</option>
+          <option value="inside_down">Inside PDR, Trends Down</option>
+        </optgroup>
+        <optgroup label="Expansion Upward">
+          <option value="breaks_pdh_holds">Breaks PDH, Holds Above</option>
+          <option value="breaks_pdh_ranges">Breaks PDH, Ranges</option>
+          <option value="breaks_pdh_inside">Breaks PDH, Closes Inside PDR</option>
+        </optgroup>
+        <optgroup label="Expansion Downward">
+          <option value="breaks_pdl_holds">Breaks PDL, Holds Below</option>
+          <option value="breaks_pdl_ranges">Breaks PDL, Ranges</option>
+          <option value="breaks_pdl_inside">Breaks PDL, Closes Inside PDR</option>
+        </optgroup>
+        <optgroup label="Sweeps">
+          <option value="sweeps_pdh">Sweeps PDH (Closes Inside PDR)</option>
+          <option value="sweeps_pdl">Sweeps PDL (Closes Inside PDR)</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <!-- C2 -->
+    <div class="candle-card">
+      <div class="candle-label">C2 &bull; 9PM&ndash;1AM</div>
+      <div class="candle-role">The Confirmation</div>
+      <select id="c2" onchange="checkReady()">
+        <option value="">Select C2 behavior...</option>
+        <optgroup label="Inside Bar">
+          <option value="inside_ranges">Inside Bar, Ranges</option>
+          <option value="inside_up">Inside Bar, Trends Up</option>
+          <option value="inside_down">Inside Bar, Trends Down</option>
+        </optgroup>
+        <optgroup label="Breaks C1 High">
+          <option value="breaks_c1h_holds">Breaks C1 High, Holds Above</option>
+          <option value="breaks_c1h_ranges">Breaks C1 High, Ranges</option>
+          <option value="breaks_c1h_inside">Breaks C1 High, Closes Inside C1</option>
+          <option value="breaks_c1h_pdh_holds">Breaks C1 High + PDH, Holds Above</option>
+          <option value="breaks_c1h_pdh_inside">Breaks C1 High + PDH, Closes Inside PDR</option>
+        </optgroup>
+        <optgroup label="Breaks C1 Low">
+          <option value="breaks_c1l_holds">Breaks C1 Low, Holds Below</option>
+          <option value="breaks_c1l_ranges">Breaks C1 Low, Ranges</option>
+          <option value="breaks_c1l_inside">Breaks C1 Low, Closes Inside C1</option>
+          <option value="breaks_c1l_pdl_holds">Breaks C1 Low + PDL, Holds Below</option>
+          <option value="breaks_c1l_pdl_inside">Breaks C1 Low + PDL, Closes Inside PDR</option>
+        </optgroup>
+        <optgroup label="Sweeps">
+          <option value="sweeps_c1h">Sweeps C1 High (Closes Inside C1)</option>
+          <option value="sweeps_c1l">Sweeps C1 Low (Closes Inside C1)</option>
+          <option value="sweeps_pdh">Sweeps PDH (Closes Inside PDR)</option>
+          <option value="sweeps_pdl">Sweeps PDL (Closes Inside PDR)</option>
+        </optgroup>
+        <optgroup label="Whipsaw">
+          <option value="whipsaw_hl">Whipsaw: High &rarr; Low (ended low)</option>
+          <option value="whipsaw_lh">Whipsaw: Low &rarr; High (ended high)</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <!-- C3 -->
+    <div class="candle-card">
+      <div class="candle-label">C3 &bull; 1AM&ndash;5AM</div>
+      <div class="candle-role">The Event</div>
+      <select id="c3" onchange="checkReady()">
+        <option value="">Select C3 behavior...</option>
+        <optgroup label="Inside Bar">
+          <option value="inside_ranges">Inside Bar, Ranges</option>
+        </optgroup>
+        <optgroup label="Breaks C2 High Only">
+          <option value="breaks_c2h_holds">Breaks C2 High Only, Holds Above</option>
+          <option value="breaks_c2h_ranges">Breaks C2 High Only, Ranges</option>
+          <option value="breaks_c2h_inside">Breaks C2 High Only, Closes Inside C2</option>
+        </optgroup>
+        <optgroup label="Breaks Setup High (C1+C2 combined)">
+          <option value="breaks_setuph_holds">Breaks Setup High, Holds Above</option>
+          <option value="breaks_setuph_ranges">Breaks Setup High, Ranges</option>
+          <option value="breaks_setuph_inside">Breaks Setup High, Closes Inside Setup</option>
+        </optgroup>
+        <optgroup label="Breaks Setup High + PDH">
+          <option value="breaks_setuph_pdh_holds">Breaks Setup High + PDH, Holds Above</option>
+          <option value="breaks_setuph_pdh_pdr">Breaks Setup High + PDH, Closes Inside PDR</option>
+          <option value="breaks_setuph_pdh_setup">Breaks Setup High + PDH, Closes Inside Setup</option>
+        </optgroup>
+        <optgroup label="Breaks C2 Low Only">
+          <option value="breaks_c2l_holds">Breaks C2 Low Only, Holds Below</option>
+          <option value="breaks_c2l_ranges">Breaks C2 Low Only, Ranges</option>
+          <option value="breaks_c2l_inside">Breaks C2 Low Only, Closes Inside C2</option>
+        </optgroup>
+        <optgroup label="Breaks Setup Low (C1+C2 combined)">
+          <option value="breaks_setupl_holds">Breaks Setup Low, Holds Below</option>
+          <option value="breaks_setupl_ranges">Breaks Setup Low, Ranges</option>
+          <option value="breaks_setupl_inside">Breaks Setup Low, Closes Inside Setup</option>
+        </optgroup>
+        <optgroup label="Breaks Setup Low + PDL">
+          <option value="breaks_setupl_pdl_holds">Breaks Setup Low + PDL, Holds Below</option>
+          <option value="breaks_setupl_pdl_pdr">Breaks Setup Low + PDL, Closes Inside PDR</option>
+          <option value="breaks_setupl_pdl_setup">Breaks Setup Low + PDL, Closes Inside Setup</option>
+        </optgroup>
+        <optgroup label="Sweeps">
+          <option value="sweeps_c2h">Sweeps C2 High (Closes Inside C2)</option>
+          <option value="sweeps_c2l">Sweeps C2 Low (Closes Inside C2)</option>
+          <option value="sweeps_setuph">Sweeps Setup High (Closes Inside Setup)</option>
+          <option value="sweeps_setupl">Sweeps Setup Low (Closes Inside Setup)</option>
+          <option value="sweeps_pdh">Sweeps PDH (Closes Inside PDR)</option>
+          <option value="sweeps_pdl">Sweeps PDL (Closes Inside PDR)</option>
+        </optgroup>
+        <optgroup label="Whipsaw (C2 levels)">
+          <option value="ws_hl">Whipsaw: High &rarr; Low (ended low)</option>
+          <option value="ws_lh">Whipsaw: Low &rarr; High (ended high)</option>
+        </optgroup>
+        <optgroup label="Whipsaw (Both Setup Extremes)">
+          <option value="ws_both_extremes">Whipsaw: Breaks Both Setup Extremes</option>
+          <option value="ws_setuph_setupl_low">Whipsaw: Breaks Setup High &rarr; Setup Low (ended low)</option>
+          <option value="ws_setupl_setuph_high">Whipsaw: Breaks Setup Low &rarr; Setup High (ended high)</option>
+          <option value="ws_setuph_setupl_inside">Whipsaw: Breaks Setup High &rarr; Setup Low (closed inside)</option>
+          <option value="ws_setupl_setuph_inside">Whipsaw: Breaks Setup Low &rarr; Setup High (closed inside)</option>
+        </optgroup>
+        <optgroup label="Whipsaw (Mixed levels)">
+          <option value="ws_sweepsl_breaksc2h">Whipsaw: Sweeps Setup Low &rarr; Breaks C2 High (Closes Inside)</option>
+          <option value="ws_sweepsh_breaksc2l">Whipsaw: Sweeps Setup High &rarr; Breaks C2 Low (Closes Inside)</option>
+          <option value="ws_c2l_setuph_high">Whipsaw: Breaks C2 Low &rarr; Setup High (ended high)</option>
+          <option value="ws_c2h_setupl_low">Whipsaw: Breaks C2 High &rarr; Setup Low (ended low)</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <!-- C4 -->
+    <div class="candle-card">
+      <div class="candle-label">C4 &bull; 5AM&ndash;7AM</div>
+      <div class="candle-role">The Verdict</div>
+      <select id="c4" onchange="checkReady()">
+        <option value="">Select C4 behavior...</option>
+        <optgroup label="Inside Bar">
+          <option value="inside_ranges">Inside Bar, Ranges</option>
+          <option value="inside_up">Inside Bar, Trends Up</option>
+          <option value="inside_down">Inside Bar, Trends Down</option>
+        </optgroup>
+        <optgroup label="Breaks C3 High">
+          <option value="breaks_c3h_holds">Breaks C3 High, Holds Above</option>
+          <option value="breaks_c3h_ranges">Breaks C3 High, Ranges</option>
+          <option value="breaks_c3h_inside">Breaks C3 High, Closes Inside C3</option>
+        </optgroup>
+        <optgroup label="Breaks C3 High + Higher Levels">
+          <option value="breaks_c3h_c2h_holds">Breaks C3 High + C2 High, Holds Above</option>
+          <option value="breaks_c3h_c2h_ranges">Breaks C3 High + C2 High, Ranges</option>
+          <option value="breaks_c3h_setuph_holds">Breaks C3 High + Setup High, Holds Above</option>
+          <option value="breaks_c3h_setuph_ranges">Breaks C3 High + Setup High, Ranges</option>
+          <option value="breaks_c3h_pdh_holds">Breaks C3 High + PDH, Holds Above</option>
+          <option value="breaks_c3h_pdh_ranges">Breaks C3 High + PDH, Ranges</option>
+        </optgroup>
+        <optgroup label="Breaks C3 Low">
+          <option value="breaks_c3l_holds">Breaks C3 Low, Holds Below</option>
+          <option value="breaks_c3l_ranges">Breaks C3 Low, Ranges</option>
+          <option value="breaks_c3l_inside">Breaks C3 Low, Closes Inside C3</option>
+        </optgroup>
+        <optgroup label="Breaks C3 Low + Lower Levels">
+          <option value="breaks_c3l_c2l_holds">Breaks C3 Low + C2 Low, Holds Below</option>
+          <option value="breaks_c3l_c2l_ranges">Breaks C3 Low + C2 Low, Ranges</option>
+          <option value="breaks_c3l_setupl_holds">Breaks C3 Low + Setup Low, Holds Below</option>
+          <option value="breaks_c3l_setupl_ranges">Breaks C3 Low + Setup Low, Ranges</option>
+          <option value="breaks_c3l_pdl_holds">Breaks C3 Low + PDL, Holds Below</option>
+          <option value="breaks_c3l_pdl_ranges">Breaks C3 Low + PDL, Ranges</option>
+        </optgroup>
+        <optgroup label="Breaks C3 Low + C1 Low">
+          <option value="breaks_c3l_c1l_holds">Breaks C3 Low + C1 Low, Holds Below</option>
+          <option value="breaks_c3l_c1l_ranges">Breaks C3 Low + C1 Low, Ranges</option>
+        </optgroup>
+        <optgroup label="Breaks C3 High + C1 High">
+          <option value="breaks_c3h_c1h_holds">Breaks C3 High + C1 High, Holds Above</option>
+          <option value="breaks_c3h_c1h_ranges">Breaks C3 High + C1 High, Ranges</option>
+        </optgroup>
+        <optgroup label="Sweeps">
+          <option value="sweeps_c3h">Sweeps C3 High (Closes Inside C3)</option>
+          <option value="sweeps_c3l">Sweeps C3 Low (Closes Inside C3)</option>
+          <option disabled>── Whipsaws ──</option>
+          <option value="ws4_c3h_c3l_low">Whipsaw: Breaks C3 High → C3 Low (ended low)</option>
+          <option value="ws4_c3l_c3h_high">Whipsaw: Breaks C3 Low → C3 High (ended high)</option>
+          <option value="ws4_c3h_c3l_inside">Whipsaw: Breaks C3 High → C3 Low (closed inside)</option>
+          <option value="ws4_c3l_c3h_inside">Whipsaw: Breaks C3 Low → C3 High (closed inside)</option>
+          <option value="ws4_c3h_setuph_c3l_low">Whipsaw: Breaks C3 High + Setup High → C3 Low (ended low)</option>
+          <option value="ws4_c3l_setupl_c3h_high">Whipsaw: Breaks C3 Low + Setup Low → C3 High (ended high)</option>
+          <option value="ws4_c3h_setuph_c3l_inside">Whipsaw: Breaks C3 High + Setup High → C3 Low (closed inside)</option>
+          <option value="ws4_c3l_setupl_c3h_inside">Whipsaw: Breaks C3 Low + Setup Low → C3 High (closed inside)</option>
+          <option value="ws4_c3h_pdh_c3l_low">Whipsaw: Breaks C3 High + PDH → C3 Low (ended low)</option>
+          <option value="ws4_c3l_pdl_c3h_high">Whipsaw: Breaks C3 Low + PDL → C3 High (ended high)</option>
+        </optgroup>
+      </select>
+    </div>
+  </div>
+
+  <button class="analyze-btn" id="analyzeBtn" disabled onclick="analyze()">READ THE NARRATIVE</button>
+  <div id="output"></div>
+</div>
+
+<script>
+// ============================================================
+// CANDLE NARRATIVE ENGINE v2.1
+// All v1 dropdowns preserved + narrative-first logic
+// ============================================================
+
+function checkReady() {
+  const all = ['c1','c2','c3','c4'].every(id => document.getElementById(id).value);
+  document.getElementById('analyzeBtn').disabled = !all;
+}
+
+// ═══ C1 CLASSIFICATION ═══
+function classifyC1(v) {
+  const map = {
+    'inside_ranges':     { type:'compression', dir:'neutral',  label:'Compression / Accumulation (neutral)' },
+    'inside_up':         { type:'compression', dir:'bullish',  label:'Bullish Accumulation' },
+    'inside_down':       { type:'compression', dir:'bearish',  label:'Bearish Accumulation' },
+    'breaks_pdh_holds':  { type:'expansion',   dir:'bullish',  label:'Bullish Expansion (PDH break, holding)' },
+    'breaks_pdh_ranges': { type:'expansion',   dir:'bullish',  label:'Bullish Expansion (PDH break, ranging)' },
+    'breaks_pdh_inside': { type:'failed_exp',  dir:'bearish',  label:'Failed Bullish Expansion (PDH rejected)' },
+    'breaks_pdl_holds':  { type:'expansion',   dir:'bearish',  label:'Bearish Expansion (PDL break, holding)' },
+    'breaks_pdl_ranges': { type:'expansion',   dir:'bearish',  label:'Bearish Expansion (PDL break, ranging)' },
+    'breaks_pdl_inside': { type:'failed_exp',  dir:'bullish',  label:'Failed Bearish Expansion (PDL rejected)' },
+    'sweeps_pdh':        { type:'sweep',       dir:'bearish',  label:'False Bullish Breakout (PDH swept)' },
+    'sweeps_pdl':        { type:'sweep',       dir:'bullish',  label:'False Bearish Breakdown (PDL swept)' },
+  };
+  return map[v] || null;
+}
+
+// ═══ HELPERS ═══
+const has = (v, ...kw) => kw.every(k => v.includes(k));
+
+function c2Direction(v) {
+  if (has(v,'c1h') || has(v,'whipsaw_lh') || v === 'inside_up') return 'bullish';
+  if (has(v,'c1l') || has(v,'whipsaw_hl') || v === 'inside_down') return 'bearish';
+  return 'neutral';
+}
+function c2Holds(v) { return has(v,'holds'); }
+function c2Ranges(v) { return has(v,'ranges') && !v.startsWith('inside'); }
+function c2Inside(v) { return v.startsWith('inside'); }
+function c2IsSweep(v) { return v.startsWith('sweeps'); }
+
+function c3IsInside(v) { return v === 'inside_ranges'; }
+function c3IsWhipsaw(v) { return v.startsWith('ws_'); }
+function c3IsSweep(v) { return v.startsWith('sweeps_'); }
+function c3BreaksHigh(v) { return has(v,'c2h') || has(v,'setuph'); }
+function c3BreaksLow(v) { return has(v,'c2l') || has(v,'setupl'); }
+function c3BreaksSetupHigh(v) { return has(v,'setuph'); }
+function c3BreaksSetupLow(v) { return has(v,'setupl'); }
+function c3BreaksPDH(v) { return has(v,'pdh') && !c3IsSweep(v); }
+function c3BreaksPDL(v) { return has(v,'pdl') && !c3IsSweep(v); }
+function c3Holds(v) { return has(v,'holds'); }
+function c3SweepsHigh(v) { return c3IsSweep(v) && (has(v,'c2h') || has(v,'setuph') || has(v,'pdh')); }
+function c3SweepsLow(v) { return c3IsSweep(v) && (has(v,'c2l') || has(v,'setupl') || has(v,'pdl')); }
+
+// C3 whipsaw sub-classification — all 11 types from v1
+function c3WhipsawType(v) {
+  const map = {
+    'ws_hl':                      { endDir:'low',       scope:'c2',    label:'High→Low (ended low)' },
+    'ws_lh':                      { endDir:'high',      scope:'c2',    label:'Low→High (ended high)' },
+    'ws_both_extremes':           { endDir:'unknown',   scope:'setup', label:'Both Setup Extremes' },
+    'ws_setuph_setupl_low':       { endDir:'low',       scope:'setup', label:'Setup High→Setup Low (ended low)' },
+    'ws_setupl_setuph_high':      { endDir:'high',      scope:'setup', label:'Setup Low→Setup High (ended high)' },
+    'ws_setuph_setupl_inside':    { endDir:'inside',    scope:'setup', label:'Setup High→Setup Low (closed inside)' },
+    'ws_setupl_setuph_inside':    { endDir:'inside',    scope:'setup', label:'Setup Low→Setup High (closed inside)' },
+    'ws_sweepsl_breaksc2h':       { endDir:'high_weak', scope:'mixed', label:'Sweeps Setup Low→C2 High (weak bull)' },
+    'ws_sweepsh_breaksc2l':       { endDir:'low_weak',  scope:'mixed', label:'Sweeps Setup High→C2 Low (weak bear)' },
+    'ws_c2l_setuph_high':         { endDir:'high',      scope:'mixed', label:'C2 Low→Setup High (ended high)' },
+    'ws_c2h_setupl_low':          { endDir:'low',       scope:'mixed', label:'C2 High→Setup Low (ended low)' },
+  };
+  return map[v] || { endDir:'unknown', scope:'unknown', label: v };
+}
+
+function c4IsInside(v) { return v.startsWith('inside'); }
+function c4TrendsUp(v) { return has(v,'_up'); }
+function c4TrendsDown(v) { return has(v,'_down'); }
+function c4BreaksHigh(v) { return has(v,'breaks_c3h'); }
+function c4BreaksLow(v) { return has(v,'breaks_c3l'); }
+function c4BreaksMultiHigh(v) { return has(v,'c2h') || has(v,'setuph') || has(v,'c1h') || has(v,'pdh'); }
+function c4BreaksMultiLow(v) { return has(v,'c2l') || has(v,'setupl') || has(v,'c1l') || has(v,'pdl'); }
+function c4SweepsHigh(v) { return v === 'sweeps_c3h'; }
+function c4SweepsLow(v) { return v === 'sweeps_c3l'; }
+function c4Holds(v) { return has(v,'holds'); }
+function c4Ranges(v) { return has(v,'ranges') && !c4IsInside(v); }
+function c4ClosesInside(v) { return has(v,'inside') && !c4IsInside(v); }
+function c4IsWhipsaw(v) { return v.startsWith('ws4_'); }
+function c4WhipsawType(v) {
+  const map = {
+    'ws4_c3h_c3l_low':            { first:'high', endDir:'low',    scope:'c3',    label:'C3 High→C3 Low (ended low)' },
+    'ws4_c3l_c3h_high':           { first:'low',  endDir:'high',   scope:'c3',    label:'C3 Low→C3 High (ended high)' },
+    'ws4_c3h_c3l_inside':         { first:'high', endDir:'inside', scope:'c3',    label:'C3 High→C3 Low (closed inside)' },
+    'ws4_c3l_c3h_inside':         { first:'low',  endDir:'inside', scope:'c3',    label:'C3 Low→C3 High (closed inside)' },
+    'ws4_c3h_setuph_c3l_low':     { first:'high', endDir:'low',    scope:'setup', label:'C3 High+Setup High→C3 Low (ended low)' },
+    'ws4_c3l_setupl_c3h_high':    { first:'low',  endDir:'high',   scope:'setup', label:'C3 Low+Setup Low→C3 High (ended high)' },
+    'ws4_c3h_setuph_c3l_inside':  { first:'high', endDir:'inside', scope:'setup', label:'C3 High+Setup High→C3 Low (closed inside)' },
+    'ws4_c3l_setupl_c3h_inside':  { first:'low',  endDir:'inside', scope:'setup', label:'C3 Low+Setup Low→C3 High (closed inside)' },
+    'ws4_c3h_pdh_c3l_low':        { first:'high', endDir:'low',    scope:'pdh',   label:'C3 High+PDH→C3 Low (ended low)' },
+    'ws4_c3l_pdl_c3h_high':       { first:'low',  endDir:'high',   scope:'pdl',   label:'C3 Low+PDL→C3 High (ended high)' },
+  };
+  return map[v] || { first:'unknown', endDir:'unknown', scope:'unknown', label: v };
+}
+
+// ============================================================
+// MASTER SCENARIO TABLE — 18 verified scenarios
+// ============================================================
+const SCENARIOS = [
+  { id:'A', c1:'inside_up', c2:'breaks_c1h_ranges', c3:'ws_hl', c4:'breaks_c3l_c1l_ranges', bias:'BULLISH', confidence:'HIGH',
+    narrative:['C1 built bullish accumulation inside the PDR — internal pressure pointing up.',
+      'C2 broke C1\'s high and ranged above, declaring bullish intent but without conviction to hold strongly.',
+      'C3 whipsawed — broke the high first (continuing the bullish push), then broke the low (sweeping sell-side liquidity). Ended on the <span class="bear">low side</span>.',
+      'C4 broke C3\'s low AND C1\'s low, then ranged. In context of C1\'s bullish accumulation, this sweep of the setup floor is the <span class="bull">liquidity trap</span>. The low was the event — bulls grabbed fuel below.'] },
+  { id:'B', c1:'breaks_pdh_inside', c2:'breaks_c1h_holds', c3:'ws_hl', c4:'breaks_c3l_c1l_ranges', bias:'BEARISH', confidence:'HIGH',
+    narrative:['C1 attempted to break PDH but <span class="bear">closed back inside</span> — failed bullish expansion. Bearish reversal signal.',
+      'C2 broke C1\'s high and held. On the surface bullish, but C1 already failed at PDH. This is the <span class="bear">second leg of the trap</span>.',
+      'C3 whipsawed both sides — cleared remaining liquidity.',
+      'C4 broke C3\'s low and C1\'s low, ranged. C1\'s failed expansion means C4 is <span class="bear">confirming the rejection</span>. Everything followed through bearish.'] },
+  { id:'C', c1:'inside_ranges', c2:'breaks_c1h_ranges', c3:'ws_lh', c4:'breaks_c3h_holds', bias:'BULLISH', confidence:'HIGH',
+    narrative:['C1 ranged inside PDR — neutral accumulation.',
+      'C2 broke C1\'s high and ranged — bullish intent declared.',
+      'C3 whipsawed low then high — cleared sell-side below C2 low, then pushed through high. <span class="bull">Low was the liquidity grab</span>.',
+      'C4 broke high and held — <span class="bull">confirmation</span>. Sellers trapped from C3 low sweep, bulls in control.'] },
+  { id:'D', c1:'inside_up', c2:'breaks_c1h_holds', c3:'breaks_setuph_pdh_holds', c4:'sweeps_c3h', bias:'BEARISH', confidence:'HIGH',
+    narrative:['C1 built bullish accumulation — pressure upward.',
+      'C2 broke C1\'s high and held — bullish intent confirmed. Two candles of bullish narrative.',
+      'C3 broke C2\'s high AND PDH, holding above — <span class="bear">climax candle</span>. Three consecutive bullish candles to structural PDH. Exhaustion territory.',
+      'C4 swept C3\'s high then closed inside C3 — <span class="bear">rejection confirmed</span>. The top is in.'] },
+  { id:'E', c1:'breaks_pdh_holds', c2:'inside_ranges', c3:'breaks_setupl_holds', c4:'inside_ranges', bias:'BULLISH', confidence:'HIGH',
+    narrative:['C1 broke PDH and held — <span class="bull">strong bullish momentum</span> established.',
+      'C2 inside bar ranging — healthy pause after expansion.',
+      'C3 broke the setup low and held. Looks bearish in isolation, but after C1\'s strong PDH expansion, this is a <span class="bull">liquidity sweep</span> — not a reversal.',
+      'C4 inside bar ranging — <span class="bull">absorption</span>. Original bullish structure from C1 intact. Continuation.'] },
+  { id:'F', c1:'inside_down', c2:'inside_up', c3:'breaks_setuph_holds', c4:'inside_ranges', bias:'BULLISH', confidence:'MEDIUM',
+    narrative:['C1 trended down inside PDR — bearish accumulation.',
+      'C2 inside bar trending up — <span class="key">contradiction</span>. Bears couldn\'t push lower.',
+      'C3 broke the setup high and held — <span class="bull">bulls took control</span>. C1\'s bearish pressure was fake.',
+      'C4 inside bar — re-accumulation above the breakout. Coiling for next leg up.'] },
+  { id:'G', c1:'breaks_pdh_holds', c2:'breaks_c1h_holds', c3:'sweeps_c2h', c4:'inside_ranges', bias:'BEARISH', confidence:'HIGH',
+    narrative:['C1 broke PDH and held — strong bullish expansion.',
+      'C2 broke C1\'s high and held — <span class="bear">parabolic continuation</span>. Two candles of aggressive expansion. Exhaustion building.',
+      'C3 swept C2\'s high then closed inside C2 — <span class="bear">exhaustion confirmed</span>. Failed attempt to push higher is the climax.',
+      'C4 inside bar — no follow-through. <span class="bear">The top is in</span>. Bearish until structure breaks.'] },
+  { id:'H', c1:'inside_ranges', c2:'breaks_c1h_pdh_holds', c3:'breaks_c2h_holds', c4:'inside_ranges', bias:'BULLISH', confidence:'HIGH',
+    narrative:['C1 ranged inside PDR — neutral accumulation.',
+      'C2 broke C1\'s high AND PDH, holding — <span class="bull">strong structural breakout</span> from compression.',
+      'C3 broke C2\'s high and held — <span class="bull">no signs of weakness</span>. Bulls in full control.',
+      'C4 inside bar — re-accumulation. NY traders coiling to push higher.'] },
+  { id:'I', c1:'sweeps_pdl', c2:'breaks_c1h_ranges', c3:'breaks_c2h_inside', c4:'breaks_c3h_holds', bias:'BULLISH', confidence:'HIGH',
+    narrative:['C1 swept PDL and closed inside — <span class="bull">false bearish breakdown</span>. Real target is upside.',
+      'C2 broke C1\'s high and ranged — moving toward real target after PDL sweep.',
+      'C3 broke C2\'s high but closed inside C2 — pause, not reversal.',
+      'C4 broke C3\'s high and held — <span class="bull">confirmation</span>. PDL sweep narrative plays out to the upside.'] },
+  { id:'J', c1:'sweeps_pdh', c2:'breaks_c1l_inside', c3:'breaks_c2l_holds', c4:'inside_ranges', bias:'BULLISH', confidence:'MEDIUM',
+    narrative:['C1 swept PDH and closed inside — false bullish breakout.',
+      'C2 broke C1\'s low but closed inside C1 — weak bearish commitment.',
+      'C3 broke C2\'s low and held — reversal from PDH sweep is <span class="key">complete</span>.',
+      'C4 inside bar — downward move is <span class="bull">exhausted/absorbed</span>. Bottom forming, ready to reverse up.'] },
+  { id:'K', c1:'breaks_pdh_holds', c2:'inside_ranges', c3:'breaks_c2l_inside', c4:'inside_ranges', bias:'BULLISH', confidence:'HIGH',
+    narrative:['C1 broke PDH and held — <span class="bull">strong bullish momentum</span>.',
+      'C2 inside bar — healthy pause.',
+      'C3 broke C2\'s low but closed inside C2 — <span class="bull">sweep of C2 low</span>, not reversal. Grabbing sell-side liquidity.',
+      'C4 inside bar — absorption. Original bullish structure intact. Continuation.'] },
+  { id:'L', c1:'inside_down', c2:'sweeps_pdl', c3:'sweeps_c2h', c4:'breaks_c3h_ranges', bias:'BEARISH', confidence:'MEDIUM',
+    narrative:['C1 trended down — bearish accumulation.',
+      'C2 swept PDL then closed inside — <span class="key">PDL liquidity grab</span>. Gathering fuel, not failing.',
+      'C3 swept C2\'s high then closed inside C2 — high sweep was a <span class="bear">bull trap</span>.',
+      'C4 broke C3\'s high — looks bullish but in consistently bearish context, this is <span class="bear">another upside liquidity grab</span>.'] },
+  { id:'M', c1:'sweeps_pdl', c2:'inside_ranges', c3:'inside_ranges', c4:'breaks_c3h_ranges', bias:'BEARISH', confidence:'MEDIUM',
+    narrative:['C1 swept PDL and closed inside — normally signals bullish reversal.',
+      'C2 inside bar — no follow-through. After PDL sweep you\'d expect bullish movement. Instead: <span class="bear">nothing</span>.',
+      'C3 also inside bar — two candles of zero commitment. <span class="bear">Energy from sweep has dissipated</span>.',
+      'C4 broke high and ranged — too little, too late. The sweep <span class="bear">didn\'t generate reversal energy</span>. Bearish.'] },
+  { id:'N', c1:'inside_ranges', c2:'whipsaw_hl', c3:'breaks_c2l_inside', c4:'breaks_c3h_holds', bias:'BULLISH', confidence:'HIGH',
+    narrative:['C1 ranged inside PDR — neutral accumulation.',
+      'C2 whipsawed high then low — cleared both sides of C1\'s range. <span class="key">Volatility without direction</span>.',
+      'C3 broke C2\'s low but closed inside C2 — <span class="bull">low sweep</span>, not real. Sell-side liquidity grabbed.',
+      'C4 broke C3\'s high and held — <span class="bull">resolution</span>. Low was the trap, high is the direction.'] },
+  { id:'O', c1:'inside_down', c2:'breaks_c1l_holds', c3:'ws_hl', c4:'breaks_c3l_holds', bias:'BEARISH', confidence:'HIGH',
+    narrative:['C1 trended down — <span class="bear">bearish accumulation</span>.',
+      'C2 broke C1\'s low and held — bearish confirmed. Two candles of consistent bearish narrative.',
+      'C3 whipsawed both C2\'s high and low — clearing remaining liquidity before continuation.',
+      'C4 broke C3\'s low and held — <span class="bear">confirmation</span>. C1 set bearish, C2 confirmed, C3 cleared, C4 continues.'] },
+  { id:'P', c1:'breaks_pdh_holds', c2:'breaks_c1h_holds', c3:'sweeps_c2h', c4:'breaks_c3l_ranges', bias:'BEARISH', confidence:'HIGH',
+    narrative:['C1 broke PDH and held — strong bullish expansion.',
+      'C2 broke C1\'s high and held — <span class="bear">parabolic</span>. Exhaustion building.',
+      'C3 swept C2\'s high then closed inside — <span class="bear">top is in</span>. Exhaustion confirmed after two candles of aggressive expansion.',
+      'C4 broke C3\'s low — <span class="bear">confirmed reversal</span>. C4 actively broke lower, stronger signal than just ranging.'] },
+  { id:'Q', c1:'inside_up', c2:'inside_ranges', c3:'breaks_setuph_pdh_holds', c4:'inside_ranges', bias:'BULLISH', confidence:'HIGH',
+    narrative:['C1 trended up inside PDR — bullish accumulation.',
+      'C2 inside bar — coiling. Bullish pressure compressed further.',
+      'C3 broke setup high AND PDH, holding — <span class="bull">delayed breakout</span>. After C1 built pressure and C2 coiled, C3 released energy. NOT exhaustion because C2 was compression, not continuation.',
+      'C4 inside bar — <span class="bull">re-accumulation</span>. Strongest continuation pattern.'] },
+  { id:'R', c1:'sweeps_pdl', c2:'breaks_c1l_holds', c3:'sweeps_c2l', c4:'breaks_c3h_holds', bias:'BULLISH', confidence:'HIGH',
+    narrative:['C1 swept PDL and closed inside — false bearish breakdown.',
+      'C2 broke C1\'s low and held — looks bearish, but after C1\'s PDL sweep, C2 is <span class="bull">extending the trap</span> deeper.',
+      'C3 swept C2\'s low then closed inside — <span class="bull">absolute bottom is in</span>. Triple rejection of downside.',
+      'C4 broke C3\'s high and held — <span class="bull">reversal confirmed</span>. Entire C1-C3 was accumulation at the bottom.'] },
+];
+
+// ============================================================
+// NARRATIVE INFERENCE ENGINE
+// ============================================================
+function analyze() {
+  const c1v = document.getElementById('c1').value;
+  const c2v = document.getElementById('c2').value;
+  const c3v = document.getElementById('c3').value;
+  const c4v = document.getElementById('c4').value;
+
+  if (!c1v || !c2v || !c3v || !c4v) {
+    document.getElementById('output').innerHTML = '<div class="error-msg">Select all four candles.</div>';
+    return;
+  }
+
+  // Try exact match first
+  const exact = SCENARIOS.find(s => s.c1===c1v && s.c2===c2v && s.c3===c3v && s.c4===c4v);
+  if (exact) { renderResult(exact); return; }
+
+  // Infer from narrative logic
+  renderResult(inferNarrative(c1v, c2v, c3v, c4v));
+}
+
+function inferNarrative(c1v, c2v, c3v, c4v) {
+  const ctx = classifyC1(c1v);
+  if (!ctx) return { id:'UNK', bias:'NEUTRAL', confidence:'LOW', narrative:['Unable to classify C1.'] };
+
+  const n = [];
+  let bias = null, confidence = 'MEDIUM';
+
+  // ── C1: Context ──
+  n.push(`C1 established <span class="key">${ctx.label}</span>.`);
+
+  // ── C2: Confirmation ──
+  const c2d = c2Direction(c2v);
+  let c2role = 'neutral';
+  if (c2Inside(c2v)) {
+    if (c2d === 'bullish' && ctx.dir === 'bearish') {
+      n.push('C2 inside bar trending up — <span class="key">contradiction</span>. Bears couldn\'t follow through.');
+      c2role = 'contradiction';
+    } else if (c2d === 'bearish' && ctx.dir === 'bullish') {
+      n.push('C2 inside bar trending down — contradiction. Bulls lost internal momentum.');
+      c2role = 'contradiction';
+    } else if (c2d === 'neutral') {
+      n.push('C2 inside bar ranging — continued compression. Building energy.');
+      c2role = 'compression';
+    } else {
+      n.push(`C2 inside bar trending ${c2d === 'bullish' ? 'up' : 'down'} — continued ${ctx.dir} pressure.`);
+      c2role = 'continuation';
+    }
+  } else if (c2IsSweep(c2v)) {
+    const swept = has(c2v,'pdl') || has(c2v,'c1l') ? 'low/PDL' : 'high/PDH';
+    n.push(`C2 swept ${swept} and closed inside — <span class="key">liquidity grab</span>.`);
+    c2role = 'sweep';
+  } else if (has(c2v,'whipsaw')) {
+    n.push('C2 whipsawed — cleared both sides. <span class="key">Volatility expansion</span>.');
+    c2role = 'whipsaw';
+  } else {
+    const isHigh = has(c2v,'c1h');
+    const holds = c2Holds(c2v);
+    const dir = isHigh ? 'bullish' : 'bearish';
+    const pdLevel = has(c2v,'pdh') ? ' + PDH' : has(c2v,'pdl') ? ' + PDL' : '';
+
+    if (ctx.type === 'expansion' && dir === ctx.dir && holds) {
+      n.push(`C2 broke C1's ${isHigh?'high':'low'}${pdLevel} and held — <span class="bear">parabolic continuation</span>. Exhaustion building.`);
+      c2role = 'exhaustion_warning';
+    } else if (ctx.type === 'failed_exp' && dir !== ctx.dir) {
+      n.push(`C2 broke C1's ${isHigh?'high':'low'} and held — on surface ${dir}, but C1 already failed. <span class="${ctx.dir==='bearish'?'bear':'bull'}">Trap extension</span>.`);
+      c2role = 'trap_extension';
+    } else if (ctx.type === 'sweep') {
+      if ((ctx.dir === 'bullish' && !isHigh && holds) || (ctx.dir === 'bearish' && isHigh && holds)) {
+        n.push(`C2 broke C1's ${isHigh?'high':'low'} and held — extending the trap deeper. <span class="${ctx.dir==='bullish'?'bull':'bear'}">Grabbing maximum liquidity</span>.`);
+        c2role = 'trap_extension';
+      } else {
+        n.push(`C2 broke C1's ${isHigh?'high':'low'}${pdLevel} — ${holds?'holding, ':''}moving toward the real target.`);
+        c2role = 'progression';
+      }
+    } else {
+      n.push(`C2 broke C1's ${isHigh?'high':'low'}${pdLevel}${holds?' and held':c2Ranges(c2v)?' and ranged':' but closed inside'} — ${dir} intent ${holds?'confirmed':'declared'}.`);
+      c2role = holds ? 'confirmed' : 'declared';
+    }
+  }
+
+  // ── C3: Event ──
+  let c3event = 'unknown';
+
+  if (c3IsInside(c3v)) {
+    if (c2role === 'compression' || c2role === 'sweep') {
+      n.push('C3 also inside bar — <span class="bear">two candles of zero commitment</span>. Energy dissipating.');
+      c3event = 'stalling';
+    } else {
+      n.push('C3 inside bar — continued compression. Building.');
+      c3event = 'compression';
+    }
+  } else if (c3IsWhipsaw(c3v)) {
+    const ws = c3WhipsawType(c3v);
+    c3event = 'whipsaw';
+
+    if (ws.endDir === 'high_weak') {
+      n.push('C3 whipsawed: swept the setup low (liquidity grab) then broke C2 high but <span class="bear">failed to reach setup high</span>. Closes inside — shows <span class="bear">bullish weakness</span>.');
+      c3event = 'whipsaw_weak_bull';
+    } else if (ws.endDir === 'low_weak') {
+      n.push('C3 whipsawed: swept setup high then broke C2 low but <span class="bull">failed to reach setup low</span>. Closes inside — shows <span class="bull">bearish weakness</span>.');
+      c3event = 'whipsaw_weak_bear';
+    } else if (ws.endDir === 'inside') {
+      n.push('C3 whipsawed both setup extremes and <span class="key">closed inside</span> — both sides cleared, completely neutral. C4 decides everything.');
+      c3event = 'whipsaw_neutral';
+    } else if (ws.endDir === 'high') {
+      n.push(`C3 whipsawed and ended on the <span class="bull">high side</span> — low was swept as liquidity, bulls had the final word in C3.`);
+      c3event = 'whipsaw_high';
+    } else if (ws.endDir === 'low') {
+      n.push(`C3 whipsawed and ended on the <span class="bear">low side</span> — high was swept as liquidity, bears had the final word in C3.`);
+      c3event = 'whipsaw_low';
+    } else {
+      n.push('C3 whipsawed both setup extremes — both sides cleared. C4 decides.');
+      c3event = 'whipsaw_neutral';
+    }
+  } else if (c3IsSweep(c3v)) {
+    if (c3SweepsHigh(c3v)) {
+      if (c2role === 'exhaustion_warning' || (ctx.type === 'expansion' && ctx.dir === 'bullish' && (c2role === 'confirmed' || c2role === 'exhaustion_warning'))) {
+        n.push('C3 swept the high then closed inside — <span class="bear">exhaustion confirmed</span>. After aggressive expansion, the top is in.');
+        c3event = 'exhaustion_high';
+      } else {
+        n.push('C3 swept the high and closed inside — tested higher but rejected. <span class="key">Sweep signal</span>.');
+        c3event = 'sweep_high';
+      }
+    } else {
+      if (c2role === 'exhaustion_warning' || (ctx.type === 'expansion' && ctx.dir === 'bearish' && (c2role === 'confirmed' || c2role === 'exhaustion_warning'))) {
+        n.push('C3 swept the low then closed inside — <span class="bull">bearish exhaustion confirmed</span>. Bottom is in.');
+        c3event = 'exhaustion_low';
+      } else if (ctx.type === 'sweep' && ctx.dir === 'bullish') {
+        n.push('C3 swept the low then closed inside — <span class="bull">absolute bottom confirmed</span>. Multiple downside sweeps = maximum liquidity grabbed.');
+        c3event = 'sweep_low_confirm';
+      } else {
+        n.push('C3 swept the low and closed inside — tested lower but rejected.');
+        c3event = 'sweep_low';
+      }
+    }
+  } else if (c3BreaksHigh(c3v)) {
+    const setupLevel = c3BreaksSetupHigh(c3v);
+    const pdhLevel = c3BreaksPDH(c3v);
+    const holds = c3Holds(c3v);
+    const levelDesc = pdhLevel ? 'Setup High + PDH' : setupLevel ? 'Setup High' : 'C2 High';
+
+    if (pdhLevel && ctx.type === 'compression' && ctx.dir === 'bullish' && c2role === 'confirmed') {
+      n.push(`C3 broke ${levelDesc} and ${holds?'held':'closed inside'} — <span class="bear">climax candle</span>. Three consecutive bullish candles to PDH. Exhaustion territory.`);
+      c3event = holds ? 'climax_pdh' : 'climax_pdh_failed';
+    } else if (pdhLevel && c2role === 'compression') {
+      n.push(`C3 broke ${levelDesc}, holding — <span class="bull">delayed breakout</span>. After compression in C2, energy released. NOT exhaustion.`);
+      c3event = 'delayed_breakout_high';
+    } else if (setupLevel && ctx.type === 'compression' && ctx.dir === 'bearish' && (c2role === 'confirmed' || c2role === 'declared' || c2role === 'continuation')) {
+      // C1 bearish + C2 bearish (confirmed or weak) → C3 breaking high = liquidity sweep
+      const strength = c2role === 'confirmed' ? 'confirmation' : 'weak bearish signal';
+      n.push(`C3 broke the ${levelDesc} and ${holds?'held':'closed inside'}. After C1's bearish accumulation and C2's ${strength}, this is a <span class="bear">liquidity sweep</span> — grabbing buy-side fuel above the setup, not a reversal.`);
+      c3event = holds ? 'liquidity_sweep_high' : 'sweep_high';
+    } else if (setupLevel && ctx.type === 'compression' && ctx.dir === 'bullish' && (c2role === 'confirmed' || c2role === 'declared' || c2role === 'continuation')) {
+      // C1 bullish + C2 confirmed bullish → C3 breaking high = continuation
+      n.push(`C3 broke the ${levelDesc} and ${holds?'held — <span class="bull">bullish continuation confirmed</span>':'closed inside'}. C1 set bullish, C2 confirmed, C3 follows through.`);
+      c3event = holds ? 'break_setup_high' : 'break_setup_high_failed';
+    } else if (setupLevel && ctx.type === 'compression') {
+      n.push(`C3 broke the ${levelDesc} and ${holds?'held':'closed inside'} — <span class="bull">bulls took control</span>. Compression resolved upward.`);
+      c3event = holds ? 'break_setup_high' : 'break_setup_high_failed';
+    } else if (ctx.type === 'expansion' && ctx.dir === 'bullish') {
+      n.push(`C3 broke ${levelDesc} and ${holds?'held — <span class="bull">no signs of weakness</span>, continued expansion':'closed inside — tested higher but rejected'}.`);
+      c3event = holds ? 'continuation_high' : 'rejection_high';
+    } else if (ctx.type === 'failed_exp' && ctx.dir === 'bearish') {
+      // C1 FAILED at PDH → C3 pushing higher is extending the trap, not genuine breakout
+      n.push(`C3 broke ${levelDesc} and ${holds?'held':'closed inside'}. Looks bullish, but C1 already <span class="bear">failed at PDH</span>. This is <span class="bear">extending the trap higher</span> — luring more buyers before the reversal.`);
+      c3event = 'trap_extension_high';
+    } else if (ctx.type === 'failed_exp' && ctx.dir === 'bullish') {
+      // C1 FAILED at PDL → C3 pushing higher is genuine recovery
+      n.push(`C3 broke ${levelDesc} and ${holds?'held':'closed inside'} — <span class="bull">recovery from C1's failed bearish expansion</span>. Bulls reclaiming.`);
+      c3event = holds ? 'break_setup_high' : 'sweep_high';
+    } else {
+      n.push(`C3 broke ${levelDesc}${holds?' and held':''} — bullish progression.`);
+      c3event = holds ? 'break_high' : 'sweep_high';
+    }
+  } else if (c3BreaksLow(c3v)) {
+    const setupLevel = c3BreaksSetupLow(c3v);
+    const pdlLevel = c3BreaksPDL(c3v);
+    const holds = c3Holds(c3v);
+    const levelDesc = pdlLevel ? 'Setup Low + PDL' : setupLevel ? 'Setup Low' : 'C2 Low';
+
+    if (ctx.type === 'expansion' && ctx.dir === 'bullish') {
+      n.push(`C3 broke ${levelDesc} and ${holds?'held':'closed inside'}. After C1's strong bullish expansion, this is a <span class="bull">liquidity sweep</span> — not a reversal.`);
+      c3event = holds ? 'liquidity_sweep_low' : 'sweep_low';
+    } else if (ctx.type === 'expansion' && ctx.dir === 'bearish') {
+      n.push(`C3 broke ${levelDesc} and ${holds?'held — <span class="bear">continued bearish momentum</span>':'closed inside'}.`);
+      c3event = holds ? 'continuation_low' : 'sweep_low';
+    } else if (ctx.type === 'sweep' && ctx.dir === 'bearish') {
+      n.push(`C3 broke ${levelDesc} and ${holds?'held':'closed inside'} — reversal from C1's PDH sweep is completing.`);
+      c3event = 'reversal_completing';
+    } else if (ctx.type === 'compression' && ctx.dir === 'bullish' && (c2role === 'confirmed' || c2role === 'declared' || c2role === 'continuation')) {
+      // C1 bullish + C2 bullish (confirmed or weak) → C3 breaking low = liquidity sweep
+      const strength = c2role === 'confirmed' ? 'confirmation' : 'weak bullish signal';
+      n.push(`C3 broke ${levelDesc} and ${holds?'held':'closed inside'}. After C1's bullish accumulation and C2's ${strength}, this is a <span class="bull">liquidity sweep</span> — grabbing sell-side fuel below the setup, not a reversal.`);
+      c3event = holds ? 'liquidity_sweep_low' : 'sweep_low';
+    } else if (ctx.type === 'compression' && ctx.dir === 'bearish' && (c2role === 'confirmed' || c2role === 'declared' || c2role === 'continuation')) {
+      // C1 bearish accumulation + C2 confirmed bearish → C3 breaking low = continuation
+      n.push(`C3 broke ${levelDesc} and ${holds?'held — <span class="bear">bearish continuation confirmed</span>':'closed inside'}. C1 set bearish, C2 confirmed, C3 follows through.`);
+      c3event = holds ? 'break_setup_low' : 'sweep_low';
+    } else if (ctx.type === 'compression') {
+      n.push(`C3 broke ${levelDesc} and ${holds?'held — <span class="bear">bears took control</span>':'closed inside — tested lower, rejected'}.`);
+      c3event = holds ? 'break_setup_low' : 'sweep_low';
+    } else if (ctx.type === 'failed_exp' && ctx.dir === 'bullish') {
+      // C1 FAILED at PDL → C3 pushing lower is extending the trap
+      n.push(`C3 broke ${levelDesc} and ${holds?'held':'closed inside'}. Looks bearish, but C1 already <span class="bull">failed at PDL</span>. This is <span class="bull">extending the trap lower</span> — luring more sellers before the reversal.`);
+      c3event = 'trap_extension_low';
+    } else if (ctx.type === 'failed_exp' && ctx.dir === 'bearish') {
+      // C1 FAILED at PDH → C3 breaking low confirms the failure
+      n.push(`C3 broke ${levelDesc} and ${holds?'held':'closed inside'} — <span class="bear">confirming C1's failed bullish expansion</span>. Bears following through.`);
+      c3event = holds ? 'break_setup_low' : 'sweep_low';
+    } else {
+      n.push(`C3 broke ${levelDesc}${holds?' and held':''} — bearish progression.`);
+      c3event = holds ? 'break_low' : 'sweep_low';
+    }
+  }
+
+  // ── C4: Verdict ──
+  if (c4IsInside(c4v)) {
+    if (c3event.startsWith('whipsaw')) {
+      if (c4TrendsUp(c4v)) {
+        n.push('C4 inside bar trending up after whipsaw — <span class="bull">the low was the trap</span>. C4 rejecting the downside.');
+        bias = 'BULLISH'; confidence = 'MEDIUM';
+      } else if (c4TrendsDown(c4v)) {
+        n.push('C4 inside bar trending down after whipsaw — <span class="bear">the high was the trap</span>. C4 leaning bearish.');
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      } else if (c3event === 'whipsaw_weak_bull') {
+        n.push('C4 ranging after C3 showed bullish weakness — <span class="bear">confirming bearish bias</span>. Failed to reach setup high.');
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      } else if (c3event === 'whipsaw_weak_bear') {
+        n.push('C4 ranging after C3 showed bearish weakness — <span class="bull">confirming bullish bias</span>. Failed to reach setup low.');
+        bias = 'BULLISH'; confidence = 'MEDIUM';
+      } else {
+        // Whipsaw closed inside + C4 ranges — use C2's role to determine bias
+        const c2dir = c2Direction(c2v);
+        if (c2role === 'confirmed' && c2dir !== 'neutral') {
+          n.push(`C4 inside bar after whipsaw — unresolved, but C2 <span class="${c2dir==='bearish'?'bear':'bull'}">confirmed ${c2dir}</span> (held). Leaning ${c2dir}.`);
+          bias = c2dir === 'bullish' ? 'BULLISH' : 'BEARISH';
+          confidence = 'MEDIUM';
+        } else if (c2role === 'declared' && c2dir !== 'neutral') {
+          const oppDir = c2dir === 'bullish' ? 'bearish' : 'bullish';
+          n.push(`C4 inside bar after whipsaw — C2 tried ${c2dir} but <span class="${oppDir==='bearish'?'bear':'bull'}">failed to hold</span>. C3 cleared both sides. Leaning <span class="${oppDir==='bearish'?'bear':'bull'}">${oppDir}</span>.`);
+          bias = oppDir === 'bullish' ? 'BULLISH' : 'BEARISH';
+          confidence = 'MEDIUM';
+        } else {
+          n.push(`C4 inside bar after whipsaw — unresolved. Leaning toward C1's ${ctx.dir} context.`);
+          bias = ctx.dir === 'bullish' ? 'BULLISH' : ctx.dir === 'bearish' ? 'BEARISH' : 'NEUTRAL';
+          confidence = 'LOW';
+        }
+      }
+    } else if (c3event === 'exhaustion_high' || c3event === 'sweep_high') {
+      n.push('C4 inside bar after high sweep — <span class="bear">exhaustion confirmed</span>. No follow-through. Top is in.');
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else if (c3event === 'exhaustion_low' || c3event === 'sweep_low_confirm') {
+      n.push('C4 inside bar after low sweep — <span class="bull">bottom confirmed</span>. Absorption.');
+      bias = 'BULLISH'; confidence = 'HIGH';
+    } else if (c3event === 'continuation_high' && c2role === 'exhaustion_warning') {
+      // PARABOLIC EXHAUSTION: C1 expansion + C2 continued (exhaustion warning) + C3 continued + C4 inside
+      if (c4TrendsDown(c4v)) {
+        n.push('C4 trending down after three parabolic bullish candles — <span class="bear">exhaustion confirmed</span>. The top is in.');
+        bias = 'BEARISH'; confidence = 'HIGH';
+      } else {
+        n.push('C4 inside bar after three parabolic bullish candles — <span class="bear">exhaustion likely</span>. No follow-through after aggressive expansion.');
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      }
+    } else if (c3event === 'continuation_low' && c2role === 'exhaustion_warning') {
+      // PARABOLIC EXHAUSTION (bearish mirror)
+      if (c4TrendsUp(c4v)) {
+        n.push('C4 trending up after three parabolic bearish candles — <span class="bull">exhaustion confirmed</span>. The bottom is in.');
+        bias = 'BULLISH'; confidence = 'HIGH';
+      } else {
+        n.push('C4 inside bar after three parabolic bearish candles — <span class="bull">exhaustion likely</span>. No follow-through after aggressive expansion.');
+        bias = 'BULLISH'; confidence = 'MEDIUM';
+      }
+    } else if (c3event === 'contradiction_breakout_high') {
+      n.push('C4 inside bar — <span class="bull">re-accumulation</span> above the reversal breakout. C2 failed bearish, C3 reversed, C4 holding.');
+      bias = 'BULLISH'; confidence = 'HIGH';
+    } else if (c3event === 'contradiction_breakout_low') {
+      n.push('C4 inside bar — <span class="bear">re-accumulation</span> below the reversal breakdown. C2 failed bullish, C3 reversed, C4 holding.');
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else if (c3event === 'break_setup_high' || c3event === 'delayed_breakout_high' || c3event === 'continuation_high') {
+      if (c4TrendsDown(c4v)) {
+        n.push('C4 inside bar trending <span class="bear">down</span> after C3 broke setup high — <span class="bear">no bullish follow-through</span>. Sellers stepping in. The break was a <span class="bear">liquidity sweep</span>.');
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      } else if (c4TrendsUp(c4v)) {
+        n.push('C4 inside bar trending up after C3 broke setup high — <span class="bull">bullish continuation confirmed</span>. Re-accumulation above breakout.');
+        bias = 'BULLISH'; confidence = 'HIGH';
+      } else {
+        n.push('C4 inside bar ranging after C3 broke setup high — re-accumulation. Coiling for next leg.');
+        bias = 'BULLISH'; confidence = 'MEDIUM';
+      }
+    } else if (c3event === 'break_setup_low' && c2role === 'compression' && ctx.dir === 'neutral') {
+      n.push('C4 inside bar after C3 broke setup low from <span class="bull">double compression</span>. Zero follow-through — the break was a <span class="bull">liquidity sweep</span>. Sell-side grabbed, absorption in progress.');
+      bias = 'BULLISH'; confidence = 'MEDIUM';
+    } else if (c3event === 'break_setup_high' && c2role === 'compression' && ctx.dir === 'neutral') {
+      n.push('C4 inside bar after C3 broke setup high from <span class="bear">double compression</span>. Zero follow-through — the break was a <span class="bear">liquidity sweep</span>. Buy-side grabbed, absorption in progress.');
+      bias = 'BEARISH'; confidence = 'MEDIUM';
+    } else if (c3event === 'break_setup_low' || c3event === 'continuation_low') {
+      if (c4TrendsUp(c4v)) {
+        n.push('C4 inside bar trending <span class="bull">up</span> after C3 broke setup low — <span class="bull">no bearish follow-through</span>. Buyers stepping in. The break was a <span class="bull">liquidity sweep</span>.');
+        bias = 'BULLISH'; confidence = 'MEDIUM';
+      } else if (c4TrendsDown(c4v)) {
+        n.push('C4 inside bar trending down after C3 broke setup low — <span class="bear">bearish continuation confirmed</span>. Sellers in control.');
+        bias = 'BEARISH'; confidence = 'HIGH';
+      } else {
+        n.push('C4 inside bar ranging after C3 broke setup low — no follow-through either way. Watching for direction.');
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      }
+    } else if (c3event === 'liquidity_sweep_low' || c3event === 'sweep_low') {
+      n.push('C4 inside bar — <span class="bull">absorption</span>. Low sweep being digested. Original structure intact.');
+      bias = 'BULLISH'; confidence = 'HIGH';
+    } else if (c3event === 'liquidity_sweep_high' || c3event === 'sweep_high') {
+      n.push('C4 inside bar — <span class="bear">absorption</span>. High sweep being digested. Original bearish structure intact.');
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else if (c3event === 'reversal_completing') {
+      n.push('C4 inside bar — reversal move <span class="bull">exhausted</span>. Bottom forming.');
+      bias = 'BULLISH'; confidence = 'MEDIUM';
+    } else if (c3event === 'trap_extension_high') {
+      n.push('C4 inside bar after C3 extended the trap higher — <span class="bear">buyers absorbed, reversal imminent</span>. C1 failed at PDH, C3 lured more buyers, C4 stalling = trap complete.');
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else if (c3event === 'trap_extension_low') {
+      n.push('C4 inside bar after C3 extended the trap lower — <span class="bull">sellers absorbed, reversal imminent</span>. C1 failed at PDL, C3 lured more sellers, C4 stalling = trap complete.');
+      bias = 'BULLISH'; confidence = 'HIGH';
+    } else if (c3event === 'stalling') {
+      n.push('C4 also ranging — <span class="bear">energy fully dissipated</span>.');
+      bias = ctx.dir === 'bullish' ? 'BEARISH' : ctx.dir === 'bearish' ? 'BULLISH' : 'NEUTRAL';
+      confidence = 'MEDIUM';
+    } else if (c3event === 'climax_pdh') {
+      n.push('C4 inside bar after PDH climax — watching for exhaustion vs re-accumulation.');
+      bias = 'BEARISH'; confidence = 'MEDIUM';
+    } else if (c3event === 'compression') {
+      n.push('C4 also inside — deep compression. Expect explosive move.');
+      bias = ctx.dir !== 'neutral' ? (ctx.dir === 'bullish' ? 'BULLISH' : 'BEARISH') : 'NEUTRAL';
+      confidence = 'LOW';
+    } else {
+      n.push('C4 inside bar — market pausing.');
+      bias = ctx.dir === 'bullish' ? 'BULLISH' : ctx.dir === 'bearish' ? 'BEARISH' : 'NEUTRAL';
+      confidence = 'LOW';
+    }
+  } else if (c4SweepsHigh(c4v)) {
+    if (c3event === 'climax_pdh' || (c3event.includes('break') && c3BreaksPDH(c3v))) {
+      n.push('C4 swept C3\'s high then closed inside — <span class="bear">rejection confirmed</span>. Top is in.');
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else {
+      n.push('C4 swept C3 high and closed inside — rejection of the high.');
+      bias = 'BEARISH'; confidence = 'MEDIUM';
+    }
+  } else if (c4SweepsLow(c4v)) {
+    n.push('C4 swept C3 low and closed inside — <span class="bull">rejection of the low</span>.');
+    bias = 'BULLISH'; confidence = 'MEDIUM';
+  } else if (c4BreaksHigh(c4v)) {
+    const multi = c4BreaksMultiHigh(c4v);
+    if (c3event.startsWith('whipsaw')) {
+      if (c3event === 'whipsaw_weak_bull') {
+        n.push('C4 broke high after C3 showed bullish weakness — <span class="bull">overcame the weakness</span>. Strong reversal.');
+        bias = 'BULLISH'; confidence = 'HIGH';
+      } else {
+        n.push('C4 broke the high after whipsaw — <span class="bull">bulls won</span>. The low was the trap.');
+        bias = 'BULLISH'; confidence = 'HIGH';
+      }
+    } else if (c3event === 'sweep_low' || c3event === 'sweep_low_confirm' || c3event === 'liquidity_sweep_low') {
+      n.push('C4 broke high after low sweep — <span class="bull">confirmation</span>. Low was the trap.');
+      bias = 'BULLISH'; confidence = 'HIGH';
+    } else if (c3event === 'stalling' && ctx.type === 'sweep' && ctx.dir === 'bullish') {
+      if (c4Ranges(c4v)) {
+        n.push('C4 broke high but just ranged — too little too late. Sweep energy dissipated.');
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      } else {
+        n.push('C4 broke high — late resolution upward.');
+        bias = 'BULLISH'; confidence = 'LOW';
+      }
+    } else if (ctx.type === 'compression' && ctx.dir === 'bearish' && (c3event === 'sweep_high' || (c3event.includes('sweep') && !c3event.startsWith('liquidity_sweep')))) {
+      n.push('C4 broke C3 high — in consistently bearish context, <span class="bear">another upside liquidity grab</span>.');
+      bias = 'BEARISH'; confidence = 'MEDIUM';
+    } else if (c3event === 'trap_extension_high') {
+      n.push(`C4 broke C3 high${c4Holds(c4v)?' and held':''} — looks bullish but C1 <span class="bear">already failed at PDH</span>. C3+C4 pushing higher is the <span class="bear">trap extending further</span>. More buyers getting lured in before the drop.`);
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else if (c3event === 'trap_extension_low') {
+      n.push(`C4 broke C3 high${c4Holds(c4v)?' and held':''} — <span class="bull">confirming the reversal</span>. C1 failed at PDL, trap extended lower, now snapping back up.`);
+      bias = 'BULLISH'; confidence = 'HIGH';
+    } else if (c3event === 'liquidity_sweep_low') {
+      n.push(`C4 broke C3 high${c4Holds(c4v)?' and held':''} — <span class="bull">confirmed</span>. C3 swept sell-side below, C4 breaks up. Bullish structure intact.`);
+      bias = 'BULLISH'; confidence = 'HIGH';
+    } else if (c3event === 'liquidity_sweep_high') {
+      n.push(`C4 broke C3 high${c4Holds(c4v)?' and held':''} — unexpected. C3 swept buy-side but C4 broke higher. <span class="key">Original bearish thesis weakening</span>.`);
+      bias = 'BULLISH'; confidence = 'MEDIUM';
+    } else if (c2role === 'exhaustion_warning' && c4ClosesInside(c4v)) {
+      // Bug 8: Parabolic exhaustion — C4 swept C3 high and closed inside after 3 expansion candles
+      n.push('C4 broke C3 high but <span class="bear">closed back inside</span>. After three parabolic bullish candles, this is a <span class="bear">sweep/rejection</span>. The top is in.');
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else if ((c3event === 'contradiction_breakout_high') && c4ClosesInside(c4v)) {
+      // Bug 2: C2 failed bearish → C3 reversed → C4 closing inside is just a pause in reversal
+      n.push(`C4 broke C3 high and closed inside — minor pullback after the <span class="bull">reversal breakout</span>. C2's bearish failure + C3's breakout = bullish structure intact.`);
+      bias = 'BULLISH'; confidence = 'MEDIUM';
+    } else if (c4ClosesInside(c4v) && (c3event === 'break_setup_high' || c3event === 'break_high' || c3event === 'continuation_high')) {
+      // Bug 5: General — C4 broke C3 high but closed inside after breakout = sweep/rejection
+      n.push('C4 broke C3 high but <span class="bear">closed back inside C3</span> — <span class="bear">sweep/rejection</span> of the high. Breakout failed.');
+      bias = 'BEARISH'; confidence = 'MEDIUM';
+    } else if (has(c4v,'pdh') && ctx.type !== 'expansion' && c2role !== 'exhaustion_warning') {
+      n.push(`C4 broke all the way to <span class="bear">PDH</span> — structural ceiling reached. From ${ctx.dir === 'neutral' ? 'neutral' : 'weak bullish'} context, this overextension to PDH is <span class="bear">bullish exhaustion</span>. Buyers overplayed — top forming.`);
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else {
+      n.push(`C4 broke ${multi ? 'multiple levels above' : 'C3 high'}${c4Holds(c4v)?' and held':c4Ranges(c4v)?' and ranged':''} — <span class="bull">bullish resolution</span>.`);
+      bias = 'BULLISH'; confidence = c4Holds(c4v) ? 'HIGH' : 'MEDIUM';
+    }
+  } else if (c4BreaksLow(c4v)) {
+    const multi = c4BreaksMultiLow(c4v);
+    if (c3event.startsWith('whipsaw')) {
+      if (ctx.type === 'compression' && ctx.dir === 'bullish' && multi && c4Ranges(c4v)) {
+        n.push('C4 broke C3 low AND setup low, then ranged. In context of C1\'s bullish accumulation, this deep sweep is the <span class="bull">liquidity trap</span>.');
+        bias = 'BULLISH'; confidence = 'HIGH';
+      } else if (ctx.type === 'failed_exp' && multi) {
+        n.push('C4 broke multiple levels below — <span class="bear">confirming C1\'s failed expansion</span>. Everything followed through bearish.');
+        bias = 'BEARISH'; confidence = 'HIGH';
+      } else if (ctx.type === 'compression' && ctx.dir === 'bearish') {
+        n.push('C4 broke low after whipsaw — <span class="bear">bearish confirmation</span>. C1 set bearish, C4 follows through.');
+        bias = 'BEARISH'; confidence = 'HIGH';
+      } else if (c3event === 'whipsaw_weak_bear') {
+        n.push('C4 broke low after C3 showed bearish weakness — <span class="bear">overcame weakness</span>. Strong bearish reversal.');
+        bias = 'BEARISH'; confidence = 'HIGH';
+      } else {
+        n.push('C4 broke low after whipsaw — bearish resolution.');
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      }
+    } else if (c3event === 'exhaustion_high') {
+      n.push('C4 broke C3 low — <span class="bear">confirmed reversal</span>. Exhaustion at top + active break lower.');
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else if (c3event === 'trap_extension_high') {
+      n.push(`C4 broke C3 low${c4Holds(c4v)?' and held':''} — <span class="bear">trap snapped</span>. C1 failed at PDH, C3 lured buyers higher, now C4 breaks down. Bearish reversal confirmed.`);
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else if (c3event === 'trap_extension_low') {
+      n.push(`C4 broke C3 low${c4Holds(c4v)?' and held':''} — looks bearish but C1 <span class="bull">already failed at PDL</span>. C3+C4 pushing lower is the <span class="bull">trap extending further</span>. More sellers getting lured before the reversal.`);
+      bias = 'BULLISH'; confidence = 'HIGH';
+    } else if (c3event === 'liquidity_sweep_high') {
+      n.push(`C4 broke C3 low${c4Holds(c4v)?' and held':''} — <span class="bear">confirmed</span>. C3 swept buy-side above, C4 breaks down. Bearish structure intact.`);
+      bias = 'BEARISH'; confidence = 'HIGH';
+    } else if (c3event === 'liquidity_sweep_low') {
+      n.push(`C4 broke C3 low${c4Holds(c4v)?' and held':''} — unexpected. C3 swept sell-side but C4 broke lower. <span class="key">Original bullish thesis weakening</span>.`);
+      bias = 'BEARISH'; confidence = 'MEDIUM';
+    } else if (has(c4v,'pdl') && ctx.type !== 'expansion' && c2role !== 'exhaustion_warning') {
+      // C4 reached structural PDL from non-expansion context = bearish exhaustion
+      n.push(`C4 broke all the way to <span class="bull">PDL</span> — structural floor reached. From ${ctx.dir === 'neutral' ? 'neutral' : 'weak bearish'} context, this overextension to PDL is <span class="bull">bearish exhaustion</span>. Sellers overplayed — bottom forming.`);
+      bias = 'BULLISH'; confidence = 'HIGH';
+    } else {
+      n.push(`C4 broke ${multi ? 'multiple levels below' : 'C3 low'}${c4Holds(c4v)?' and held':c4Ranges(c4v)?' and ranged':''} — <span class="bear">bearish resolution</span>.`);
+      bias = 'BEARISH'; confidence = c4Holds(c4v) ? 'HIGH' : 'MEDIUM';
+    }
+  } else if (c4IsWhipsaw(c4v)) {
+    const ws = c4WhipsawType(c4v);
+    const deepHigh = ws.scope === 'setup' || ws.scope === 'pdh';
+    const deepLow = ws.scope === 'setup' || ws.scope === 'pdl';
+    const reachedPDH = ws.scope === 'pdh';
+    const reachedPDL = ws.scope === 'pdl';
+
+    if (ws.endDir === 'low') {
+      // C4 broke high first then reversed to low — high was the trap
+      if (reachedPDH) {
+        n.push(`C4 whipsawed — broke all the way to <span class="bear">PDH</span> then reversed to C3 low. Massive <span class="bear">bull trap at structural ceiling</span>. Top confirmed.`);
+        bias = 'BEARISH'; confidence = 'HIGH';
+      } else if (c3event.includes('break_setup_high') || c3event === 'continuation_high' || c3event === 'break_high' || c3event === 'delayed_breakout_high') {
+        n.push(`C4 whipsawed — initially continued C3's bullish breakout ${deepHigh?'through setup high ':''}then <span class="bear">reversed hard</span>. The entire C3+C4 upside was a <span class="bear">trap</span>.`);
+        bias = 'BEARISH'; confidence = 'HIGH';
+      } else if (c3event.startsWith('whipsaw') || c3event === 'whipsaw_neutral') {
+        n.push(`C4 whipsawed like C3 — but ended <span class="bear">low</span>. Bears got the final word across both candles.`);
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      } else if (c3event === 'exhaustion_high' || c3event === 'sweep_high') {
+        n.push(`C4 whipsawed after C3's exhaustion — broke high (last gasp) then <span class="bear">collapsed</span>. Exhaustion confirmed, bears in control.`);
+        bias = 'BEARISH'; confidence = 'HIGH';
+      } else if (c3event.includes('liquidity_sweep_low')) {
+        n.push(`C4 whipsawed — tested high then reversed low. C3's supposed liquidity sweep <span class="bear">failed to hold</span>. Bullish structure broken.`);
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      } else {
+        n.push(`C4 whipsawed ${deepHigh?'deep ':''}— broke high first then ended <span class="bear">low</span>. High was the trap.`);
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      }
+    } else if (ws.endDir === 'high') {
+      // C4 broke low first then reversed to high — low was the trap
+      if (reachedPDL) {
+        n.push(`C4 whipsawed — broke all the way to <span class="bull">PDL</span> then reversed to C3 high. Massive <span class="bull">bear trap at structural floor</span>. Bottom confirmed.`);
+        bias = 'BULLISH'; confidence = 'HIGH';
+      } else if (c3event.includes('break_setup_low') || c3event === 'continuation_low' || c3event === 'break_low') {
+        n.push(`C4 whipsawed — initially continued C3's bearish breakdown ${deepLow?'through setup low ':''}then <span class="bull">reversed hard</span>. The entire C3+C4 downside was a <span class="bull">trap</span>.`);
+        bias = 'BULLISH'; confidence = 'HIGH';
+      } else if (c3event.startsWith('whipsaw') || c3event === 'whipsaw_neutral') {
+        n.push(`C4 whipsawed like C3 — but ended <span class="bull">high</span>. Bulls got the final word across both candles.`);
+        bias = 'BULLISH'; confidence = 'MEDIUM';
+      } else if (c3event === 'exhaustion_low' || c3event === 'sweep_low' || c3event === 'sweep_low_confirm') {
+        n.push(`C4 whipsawed after C3's exhaustion — broke low (last gasp) then <span class="bull">reversed up</span>. Exhaustion confirmed, bulls in control.`);
+        bias = 'BULLISH'; confidence = 'HIGH';
+      } else if (c3event.includes('liquidity_sweep_high')) {
+        n.push(`C4 whipsawed — tested low then reversed high. C3's supposed liquidity sweep <span class="bull">failed to hold</span>. Bearish structure broken.`);
+        bias = 'BULLISH'; confidence = 'MEDIUM';
+      } else {
+        n.push(`C4 whipsawed ${deepLow?'deep ':''}— broke low first then ended <span class="bull">high</span>. Low was the trap.`);
+        bias = 'BULLISH'; confidence = 'MEDIUM';
+      }
+    } else {
+      // C4 whipsaw closed inside — both sides cleared
+      if (c2role === 'exhaustion_warning') {
+        const antiDir = ctx.dir === 'bullish' ? 'BEARISH' : 'BULLISH';
+        n.push(`C4 whipsawed and closed inside after parabolic ${ctx.dir} run — <span class="${antiDir==='BEARISH'?'bear':'bull'}">exhaustion</span>. Both sides tested, neither held. Reversal likely.`);
+        bias = antiDir; confidence = 'MEDIUM';
+      } else if (c3event.includes('break_setup_high') || c3event === 'continuation_high' || c3event === 'break_high') {
+        n.push(`C4 whipsawed and closed inside after C3's bullish breakout — <span class="bear">breakout rejected</span>. Tested both sides, settled in no-man's land. Bearish lean.`);
+        bias = 'BEARISH'; confidence = 'MEDIUM';
+      } else if (c3event.includes('break_setup_low') || c3event === 'continuation_low' || c3event === 'break_low') {
+        n.push(`C4 whipsawed and closed inside after C3's bearish breakdown — <span class="bull">breakdown rejected</span>. Tested both sides, settled in no-man's land. Bullish lean.`);
+        bias = 'BULLISH'; confidence = 'MEDIUM';
+      } else if (c2role === 'confirmed' || c2role === 'declared') {
+        const c2dir = c2Direction(c2v);
+        const antiC2 = c2dir === 'bullish' ? 'BEARISH' : 'BULLISH';
+        n.push(`C4 whipsawed and closed inside — both sides cleared. After C2's ${c2dir} push, C4 failing to resolve = <span class="${antiC2==='BEARISH'?'bear':'bull'}">momentum fading</span>.`);
+        bias = antiC2; confidence = 'LOW';
+      } else {
+        n.push('C4 whipsawed both sides and closed inside — completely unresolved. No edge.');
+        bias = 'NEUTRAL'; confidence = 'LOW';
+      }
+    }
+  }
+
+  if (!bias) { bias = 'NEUTRAL'; confidence = 'LOW'; }
+
+  return { id:'INF', bias, confidence, narrative:n };
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function renderResult(r) {
+  const bc = r.bias==='BULLISH'?'bullish':r.bias==='BEARISH'?'bearish':'neutral';
+  const cc = r.confidence==='HIGH'?'high':r.confidence==='MEDIUM'?'medium':'low';
+  const labels = ['C1 — Context:','C2 — Confirmation:','C3 — The Event:','C4 — The Verdict:'];
+  let h = `<div class="result-panel">
+    <div class="result-header ${bc}">
+      <span class="bias-label ${bc}">${r.bias==='BULLISH'?'▲':r.bias==='BEARISH'?'▼':'◆'} ${r.bias}</span>
+      <span class="confidence-badge ${cc}">${r.confidence} CONFIDENCE</span>
+    </div><div class="result-body"><div class="narrative-section"><div class="narrative-title">The Story</div>`;
+  r.narrative.forEach((line,i) => {
+    if (i < 4 && labels[i]) {
+      h += `<div class="narrative-text" style="margin-bottom:10px"><strong style="color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:0.72rem;">${labels[i]}</strong><br>${line}</div>`;
+    } else {
+      h += `<div class="narrative-text" style="margin-bottom:10px">${line}</div>`;
+    }
+  });
+  h += `</div></div><div class="scenario-tag">${r.id!=='INF'&&r.id!=='UNK'?'MATCHED SCENARIO '+r.id+' — ':'INFERRED — '}Engine v2.1</div></div><button class="reset-btn" onclick="resetAll()">Reset All</button>`;
+  document.getElementById('output').innerHTML = h;
+  document.getElementById('output').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function resetAll() {
+  ['c1','c2','c3','c4'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('output').innerHTML = '';
+  document.getElementById('analyzeBtn').disabled = true;
+}
+</script>
+</body>
+</html>
